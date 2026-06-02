@@ -1,0 +1,15 @@
+# Datos fuente (ZIPs pesados — no subir al repo)
+data/*.zip
+data/*.csv
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+venv/
+.env
+*.egg-info/
+
+# Sistema
+.DS_Store
+Thumbs.db

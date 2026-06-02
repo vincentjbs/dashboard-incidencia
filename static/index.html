@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Incidencia Delictiva | SESNSP</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg:#0f1117; --surface:#1a1d27; --s2:#22263a; --s3:#2a2f47;
+  --accent:#4f8ef7; --a2:#7c3aed; --a3:#10b981;
+  --danger:#ef4444; --warn:#f59e0b; --pink:#ec4899;
+  --txt:#e2e8f0; --txt2:#94a3b8; --txt3:#64748b;
+  --brd:#2d3352; --radius:10px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--txt);font-family:'Segoe UI',system-ui,sans-serif;font-size:14px}
+a{color:var(--accent);text-decoration:none}
+
+/* ── Header ── */
+.hdr{background:var(--surface);border-bottom:1px solid var(--brd);padding:12px 24px;
+  display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:100}
+.logo{width:38px;height:38px;background:linear-gradient(135deg,var(--accent),var(--a2));
+  border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.hdr-info h1{font-size:.95rem;font-weight:700}
+.hdr-info p{font-size:.72rem;color:var(--txt2);margin-top:1px}
+.hdr-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.badge{background:var(--s2);border:1px solid var(--brd);padding:3px 12px;
+  border-radius:20px;font-size:.72rem;color:var(--txt2);white-space:nowrap}
+.badge.ok{border-color:var(--a3);color:var(--a3)}
+.badge.err{border-color:var(--danger);color:var(--danger)}
+.btn-reload{background:var(--s2);border:1px solid var(--brd);color:var(--txt2);
+  border-radius:7px;padding:5px 12px;cursor:pointer;font-size:.78rem;display:flex;align-items:center;gap:6px}
+.btn-reload:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ── Tabs ── */
+.tabs{display:flex;gap:4px;padding:0 24px;margin-top:10px}
+.tab{padding:7px 18px;border-radius:8px 8px 0 0;font-size:.82rem;cursor:pointer;
+  background:var(--s2);color:var(--txt2);border:1px solid var(--brd);border-bottom:none;
+  transition:all .2s;user-select:none}
+.tab.active{background:var(--surface);color:var(--accent);border-color:var(--accent);font-weight:600}
+
+/* ── Filtros ── */
+.filters{background:var(--surface);border:1px solid var(--brd);border-top:none;
+  padding:12px 24px;display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.fg{display:flex;flex-direction:column;gap:3px}
+.fg label{font-size:.67rem;color:var(--txt2);text-transform:uppercase;letter-spacing:.5px}
+select,input[type=number]{background:var(--s2);color:var(--txt);border:1px solid var(--brd);
+  border-radius:7px;padding:5px 10px;font-size:.82rem;min-width:150px;cursor:pointer;outline:none}
+select:focus,input:focus{border-color:var(--accent)}
+.btn{background:linear-gradient(135deg,var(--accent),var(--a2));color:#fff;
+  border:none;border-radius:7px;padding:7px 18px;cursor:pointer;font-weight:600;font-size:.82rem}
+.btn:hover{opacity:.85}
+.btn-sec{background:var(--s2);color:var(--txt);border:1px solid var(--brd);
+  border-radius:7px;padding:7px 14px;cursor:pointer;font-size:.78rem}
+.btn-sec:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ── KPIs ── */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:12px;padding:16px 24px}
+.kpi{background:var(--surface);border:1px solid var(--brd);border-radius:var(--radius);
+  padding:16px;position:relative;overflow:hidden}
+.kpi::before{content:'';position:absolute;top:0;left:0;width:3px;height:100%;background:var(--accent)}
+.kpi.g::before{background:var(--a3)}.kpi.p::before{background:var(--a2)}
+.kpi.r::before{background:var(--danger)}.kpi.w::before{background:var(--warn)}
+.kpi-lbl{font-size:.67rem;color:var(--txt2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.kpi-val{font-size:1.7rem;font-weight:700;line-height:1}
+.kpi-sub{font-size:.74rem;color:var(--txt2);margin-top:4px}
+
+/* ── Grid gráficas ── */
+.section-title{padding:4px 24px 0;font-size:.78rem;color:var(--txt2);
+  text-transform:uppercase;letter-spacing:.6px;margin-bottom:-4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(460px,1fr));gap:16px;padding:12px 24px}
+.card{background:var(--surface);border:1px solid var(--brd);border-radius:var(--radius);padding:16px}
+.card.full{grid-column:1/-1}
+.card-title{font-size:.82rem;font-weight:600;margin-bottom:14px;
+  display:flex;align-items:center;justify-content:space-between}
+.card-title-l{display:flex;align-items:center;gap:7px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex-shrink:0}
+.chart-wrap{position:relative}
+.no-data{text-align:center;color:var(--txt3);font-size:.82rem;padding:48px 0}
+
+/* ── Tabla ── */
+.table-section{padding:0 24px 24px}
+.table-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;
+  background:var(--surface);border:1px solid var(--brd);border-radius:var(--radius) var(--radius) 0 0;
+  padding:12px 16px}
+.table-toolbar span{color:var(--txt2);font-size:.8rem;margin-right:auto}
+.tbl-wrap{overflow-x:auto;border:1px solid var(--brd);border-top:none;
+  border-radius:0 0 var(--radius) var(--radius)}
+table{width:100%;border-collapse:collapse;font-size:.8rem}
+thead th{background:var(--s2);color:var(--txt2);font-weight:600;text-align:left;
+  padding:9px 12px;border-bottom:1px solid var(--brd);white-space:nowrap;
+  text-transform:uppercase;font-size:.67rem;letter-spacing:.4px;position:sticky;top:0}
+tbody td{padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.04);white-space:nowrap}
+tbody tr:hover td{background:var(--s2)}
+.pagination{display:flex;align-items:center;gap:8px;
+  background:var(--surface);border:1px solid var(--brd);border-top:none;
+  border-radius:0 0 var(--radius) var(--radius);padding:10px 16px;
+  justify-content:flex-end;font-size:.78rem;color:var(--txt2)}
+.page-btn{background:var(--s2);border:1px solid var(--brd);color:var(--txt);
+  border-radius:5px;padding:3px 10px;cursor:pointer;font-size:.78rem}
+.page-btn:hover{border-color:var(--accent)}.page-btn:disabled{opacity:.4;cursor:default}
+
+/* ── Spinner ── */
+.spinner-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);
+  z-index:999;align-items:center;justify-content:center;flex-direction:column;gap:12px}
+.spinner-overlay.show{display:flex}
+.spinner{width:44px;height:44px;border:4px solid var(--brd);border-top-color:var(--accent);
+  border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spinner-overlay p{color:var(--txt);font-size:.88rem}
+
+/* ── Toast ── */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--surface);
+  border:1px solid var(--brd);border-radius:var(--radius);padding:12px 18px;
+  font-size:.82rem;z-index:9999;transform:translateY(80px);opacity:0;transition:all .3s}
+.toast.show{transform:translateY(0);opacity:1}
+.toast.ok{border-color:var(--a3);color:var(--a3)}
+.toast.err{border-color:var(--danger);color:var(--danger)}
+
+@media(max-width:600px){
+  .grid{grid-template-columns:1fr}
+  .filters{flex-direction:column;align-items:stretch}
+  .kpi-val{font-size:1.35rem}
+}
+</style>
+</head>
+<body>
+
+<div class="spinner-overlay" id="spinner"><div class="spinner"></div><p id="spinner-msg">Cargando…</p></div>
+<div class="toast" id="toast"></div>
+
+<!-- Header -->
+<header class="hdr">
+  <div class="logo">🛡️</div>
+  <div class="hdr-info">
+    <h1>Incidencia Delictiva</h1>
+    <p>SESNSP · RNID 2026 · México</p>
+  </div>
+  <div class="hdr-right">
+    <span class="badge" id="badge-status">Conectando…</span>
+    <button class="btn-reload" onclick="reloadData()" title="Recargar ZIPs de /data sin reiniciar">
+      🔄 Recargar datos
+    </button>
+  </div>
+</header>
+
+<!-- Tabs -->
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('delitos',this)">🔴 Delitos</div>
+  <div class="tab" onclick="switchTab('victimas',this)">👤 Víctimas</div>
+  <div class="tab" onclick="switchTab('tabla',this)">📋 Tabla</div>
+</div>
+
+<!-- Filtros -->
+<div class="filters" id="filters">
+  <div class="fg"><label>Estado / Entidad</label>
+    <select id="sel-estado" onchange="onEstado()"><option value="">— Nacional —</option></select></div>
+  <div class="fg"><label>Municipio</label>
+    <select id="sel-mun"><option value="">— Todos —</option></select></div>
+  <div class="fg"><label>Tipo de delito</label>
+    <select id="sel-tipo"><option value="">— Todos —</option></select></div>
+  <div class="fg"><label>Año inicio</label>
+    <input type="number" id="ini" value="2015" min="2010" max="2030" style="min-width:82px"></div>
+  <div class="fg"><label>Año fin</label>
+    <input type="number" id="fin" value="2026" min="2010" max="2030" style="min-width:82px"></div>
+  <div class="fg"><label>Año comparativo</label>
+    <select id="sel-cmp"></select></div>
+  <button class="btn" onclick="renderAll()">🔍 Aplicar</button>
+  <button class="btn-sec" onclick="resetFiltros()">↺ Limpiar</button>
+</div>
+
+<!-- KPIs -->
+<div class="kpis" id="kpi-section">
+  <div class="kpi">   <div class="kpi-lbl">Total registros</div><div class="kpi-val" id="k-total">—</div><div class="kpi-sub" id="k-per">Período</div></div>
+  <div class="kpi g"> <div class="kpi-lbl">Mes pico</div><div class="kpi-val" id="k-mes" style="font-size:1.1rem">—</div><div class="kpi-sub">Mayor incidencia histórica</div></div>
+  <div class="kpi p"> <div class="kpi-lbl">Tipo más frecuente</div><div class="kpi-val" id="k-tipo" style="font-size:.9rem;line-height:1.4">—</div></div>
+  <div class="kpi r"> <div class="kpi-lbl">Años con datos</div><div class="kpi-val" id="k-anios">—</div></div>
+  <div class="kpi w"> <div class="kpi-lbl">Archivos ZIPs</div><div class="kpi-val" id="k-files">—</div><div class="kpi-sub" id="k-rows">—</div></div>
+</div>
+
+<!-- Sección gráficas Delitos -->
+<div id="view-delitos">
+  <p class="section-title">📊 Análisis de Delitos</p>
+  <div class="grid">
+    <div class="card full">
+      <div class="card-title">
+        <div class="card-title-l"><span class="dot"></span>Serie de tiempo mensual</div>
+      </div>
+      <div class="chart-wrap" style="height:260px"><canvas id="c-serie"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">
+        <div class="card-title-l"><span class="dot" style="background:var(--a2)"></span>Top tipos de delito</div>
+      </div>
+      <div id="wrap-tipos"><canvas id="c-tipos"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">
+        <div class="card-title-l"><span class="dot" style="background:var(--a3)"></span>Comparativo por estado</div>
+        <span style="font-size:.72rem;color:var(--txt2)">Año: <b id="lbl-cmp-estado">—</b></span>
+      </div>
+      <div id="wrap-estados"><canvas id="c-estados"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">
+        <div class="card-title-l"><span class="dot" style="background:var(--warn)"></span>Mapa de calor mensual</div>
+      </div>
+      <div class="chart-wrap" style="height:300px"><canvas id="c-heat"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">
+        <div class="card-title-l"><span class="dot" style="background:var(--danger)"></span>Top municipios</div>
+        <span style="font-size:.72rem;color:var(--txt2)">Año: <b id="lbl-cmp-mun">—</b></span>
+      </div>
+      <div id="wrap-mun"><canvas id="c-mun"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">
+        <div class="card-title-l"><span class="dot" style="background:var(--a3)"></span>Tendencia top 5 tipos (anual)</div>
+      </div>
+      <div class="chart-wrap" style="height:280px"><canvas id="c-tend"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Sección Víctimas -->
+<div id="view-victimas" style="display:none">
+  <p class="section-title">👤 Análisis de Víctimas</p>
+  <div class="grid">
+    <div class="card full">
+      <div class="card-title">
+        <div class="card-title-l"><span class="dot" style="background:var(--pink)"></span>Serie de tiempo mensual — Víctimas</div>
+      </div>
+      <div class="chart-wrap" style="height:260px"><canvas id="c-serie-vic"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">
+        <div class="card-title-l"><span class="dot" style="background:var(--pink)"></span>Víctimas por sexo</div>
+        <span style="font-size:.72rem;color:var(--txt2)">Año: <b id="lbl-cmp-sexo">—</b></span>
+      </div>
+      <div class="chart-wrap" style="height:280px"><canvas id="c-sexo"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">
+        <div class="card-title-l"><span class="dot" style="background:var(--a2)"></span>Top tipos — Víctimas</div>
+      </div>
+      <div id="wrap-tipos-vic"><canvas id="c-tipos-vic"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Sección Tabla -->
+<div id="view-tabla" style="display:none">
+  <div class="table-section">
+    <div class="table-toolbar">
+      <span id="tbl-info">—</span>
+      <button class="btn-sec" onclick="exportar('csv')">⬇ CSV</button>
+      <button class="btn-sec" onclick="exportar('excel')">⬇ Excel</button>
+    </div>
+    <div class="tbl-wrap" style="max-height:480px;overflow-y:auto">
+      <table id="tabla-data">
+        <thead id="tbl-head"></thead>
+        <tbody id="tbl-body"></tbody>
+      </table>
+    </div>
+    <div class="pagination">
+      <span id="pag-info">—</span>
+      <button class="page-btn" id="btn-prev" onclick="changePage(-1)">‹ Anterior</button>
+      <button class="page-btn" id="btn-next" onclick="changePage(1)">Siguiente ›</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Estado global ─────────────────────────────────────────────────────────────
+const API = '';
+const charts = {};
+let activeTab = 'delitos';
+let tblPage = 1;
+const PAL = ['#4f8ef7','#7c3aed','#10b981','#f59e0b','#ef4444','#06b6d4','#8b5cf6','#34d399','#fbbf24','#f87171','#3b82f6','#a855f7','#14b8a6','#fb923c','#e879f9','#22d3ee'];
+
+const CHART_BASE = {
+  responsive: true, maintainAspectRatio: false,
+  plugins: {
+    legend: { display: false },
+    tooltip: { backgroundColor:'#1a1d27', borderColor:'#2d3352', borderWidth:1,
+      titleColor:'#e2e8f0', bodyColor:'#94a3b8',
+      callbacks: { label: ctx => ` ${fmt(ctx.raw)}` } }
+  },
+  scales: {
+    x: { ticks:{ color:'#64748b', font:{size:10}, maxRotation:45 }, grid:{ color:'rgba(255,255,255,.04)' } },
+    y: { ticks:{ color:'#64748b', font:{size:10} }, grid:{ color:'rgba(255,255,255,.06)' } }
+  }
+};
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const fmt = n => (+n).toLocaleString('es-MX');
+function spin(show, msg='Cargando…') { $('spinner').classList.toggle('show', show); $('spinner-msg').textContent = msg; }
+function toast(msg, type='ok') {
+  const t = $('toast'); t.textContent = msg; t.className = 'toast show ' + type;
+  setTimeout(() => t.classList.remove('show'), 3200);
+}
+function qs() {
+  const e = $('sel-estado').value, m = $('sel-mun').value, t = $('sel-tipo').value;
+  const i = $('ini').value, f = $('fin').value;
+  let q = `?anio_ini=${i}&anio_fin=${f}`;
+  if (e) q += `&estado=${encodeURIComponent(e)}`;
+  if (m) q += `&municipio=${encodeURIComponent(m)}`;
+  if (t) q += `&tipo_delito=${encodeURIComponent(t)}`;
+  return q;
+}
+async function api(path) {
+  const r = await fetch(API + path);
+  if (!r.ok) throw new Error(`${path} → ${r.status}`);
+  return r.json();
+}
+function destroyChart(id) { if (charts[id]) { charts[id].destroy(); delete charts[id]; } }
+
+// ── Init ───────────────────────────────────────────────────────────────────────
+async function init() {
+  spin(true, 'Conectando con el servidor…');
+  try {
+    const [status, anios] = await Promise.all([api('/api/status'), api('/api/anios')]);
+
+    $('k-files').textContent = status.archivos.length;
+    $('k-rows').textContent  = `${fmt(status.total_delitos)} delitos · ${fmt(status.total_victimas)} víctimas`;
+    $('k-anios').textContent = anios.anios.length;
+
+    const badg = $('badge-status');
+    if (status.archivos.length > 0) {
+      badg.textContent = `${status.archivos.length} ZIPs · ${status.estados.length} estados`;
+      badg.className = 'badge ok';
+    } else {
+      badg.textContent = 'Sin ZIPs en /data';
+      badg.className = 'badge err';
+    }
+
+    // Poblar estados
+    const selE = $('sel-estado');
+    selE.innerHTML = '<option value="">— Nacional —</option>';
+    status.estados.forEach(e => { const o = document.createElement('option'); o.value = o.textContent = e; selE.appendChild(o); });
+
+    // Poblar años comparativo
+    const selC = $('sel-cmp');
+    selC.innerHTML = '';
+    anios.anios.forEach(a => {
+      const o = document.createElement('option'); o.value = o.textContent = a;
+      if (a === 2024 || a === anios.anios[anios.anios.length-1]) o.selected = true;
+      selC.appendChild(o);
+    });
+    $('ini').value = anios.anios[0] || 2015;
+    $('fin').value = anios.anios[anios.anios.length-1] || 2026;
+
+    await onEstado();
+    await renderAll();
+  } catch(e) {
+    $('badge-status').textContent = 'Sin conexión con FastAPI';
+    $('badge-status').className = 'badge err';
+    toast('No se puede conectar con el servidor. ¿Está corriendo uvicorn?', 'err');
+  } finally { spin(false); }
+}
+
+async function reloadData() {
+  spin(true, 'Recargando ZIPs…');
+  try {
+    const r = await api('/api/reload');
+    toast(`✅ Recargado · ${fmt(r.delitos)} delitos · ${fmt(r.victimas)} víctimas`);
+    await init();
+  } catch(e) { toast('Error al recargar: ' + e.message, 'err'); }
+  finally { spin(false); }
+}
+
+// ── Catálogos dinámicos ────────────────────────────────────────────────────────
+async function onEstado() {
+  const est = $('sel-estado').value;
+  const qe = est ? `?estado=${encodeURIComponent(est)}` : '';
+  const [munis, tipos] = await Promise.all([api('/api/municipios'+qe), api('/api/tipos_delito'+qe)]);
+
+  const selM = $('sel-mun');
+  selM.innerHTML = '<option value="">— Todos —</option>';
+  munis.municipios.slice(0,500).forEach(m => { const o = document.createElement('option'); o.value = o.textContent = m; selM.appendChild(o); });
+
+  const selT = $('sel-tipo');
+  selT.innerHTML = '<option value="">— Todos —</option>';
+  tipos.tipos_delito.forEach(t => { const o = document.createElement('option'); o.value = o.textContent = t; selT.appendChild(o); });
+}
+
+function switchTab(tab, el) {
+  activeTab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  $('view-delitos').style.display  = tab === 'delitos'  ? '' : 'none';
+  $('view-victimas').style.display = tab === 'victimas' ? '' : 'none';
+  $('view-tabla').style.display    = tab === 'tabla'    ? '' : 'none';
+  if (tab === 'tabla') renderTabla(1);
+}
+
+function resetFiltros() {
+  $('sel-estado').value = ''; $('sel-mun').value = ''; $('sel-tipo').value = '';
+  $('ini').value = 2015; $('fin').value = 2026;
+  onEstado(); renderAll();
+}
+
+// ── Render central ─────────────────────────────────────────────────────────────
+async function renderAll() {
+  spin(true, 'Calculando…');
+  const cmp = +$('sel-cmp').value;
+  $('lbl-cmp-estado').textContent = cmp;
+  $('lbl-cmp-mun').textContent    = cmp;
+  $('lbl-cmp-sexo').textContent   = cmp;
+  $('k-per').textContent = `${$('ini').value} – ${$('fin').value}`;
+  try {
+    const q = qs();
+    const [res, serie, tipos, estados, heat, munis, tend, serieVic, tiposVic, sexo] = await Promise.all([
+      api('/api/resumen' + q),
+      api('/api/serie_tiempo' + q + '&tabla=delitos'),
+      api('/api/por_tipo' + q + '&top_n=15&tabla=delitos'),
+      api(`/api/comparativo_estados?anio=${cmp}` + ($('sel-tipo').value ? `&tipo_delito=${encodeURIComponent($('sel-tipo').value)}` : '') + '&top_n=20'),
+      api('/api/mapa_calor' + q),
+      api(`/api/top_municipios?anio=${cmp}` + ($('sel-estado').value ? `&estado=${encodeURIComponent($('sel-estado').value)}` : '') + '&top_n=10'),
+      api('/api/tendencia_anual_tipo' + q),
+      api('/api/serie_tiempo' + q + '&tabla=victimas'),
+      api('/api/por_tipo' + q + '&top_n=12&tabla=victimas'),
+      api(`/api/victimas_sexo?anio=${cmp}` + ($('sel-estado').value ? `&estado=${encodeURIComponent($('sel-estado').value)}` : '')),
+    ]);
+
+    // KPIs
+    $('k-total').textContent = fmt(res.total);
+    $('k-mes').textContent   = res.mes_pico;
+    $('k-tipo').textContent  = (res.top5[0]?.tipo || '—').slice(0,45);
+
+    // Gráficas
+    renderSerie('c-serie', serie, '#4f8ef7', 'Delitos');
+    renderBarH('wrap-tipos', 'c-tipos', tipos);
+    renderBarH('wrap-estados', 'c-estados', estados, true);
+    renderHeatmap(heat);
+    renderBarH('wrap-mun', 'c-mun', munis, false, '#ef4444');
+    renderTendencia(tend);
+    renderSerie('c-serie-vic', serieVic, '#ec4899', 'Víctimas');
+    renderBarH('wrap-tipos-vic', 'c-tipos-vic', tiposVic, false, '#ec4899');
+    renderSexo(sexo);
+
+    if (activeTab === 'tabla') renderTabla(1);
+  } catch(e) { toast('Error cargando datos: ' + e.message, 'err'); console.error(e); }
+  finally { spin(false); }
+}
+
+// ── Gráficas ───────────────────────────────────────────────────────────────────
+function renderSerie(canvasId, data, color, label) {
+  destroyChart(canvasId);
+  if (!data.labels?.length) return;
+  const ctx = $(canvasId).getContext('2d');
+  charts[canvasId] = new Chart(ctx, {
+    type: 'line',
+    data: { labels: data.labels, datasets: [{ label, data: data.values,
+      borderColor: color, backgroundColor: color.replace(')', ',.1)').replace('rgb', 'rgba'),
+      tension:.4, fill:true, pointRadius:1.5, pointHoverRadius:4 }] },
+    options: { ...CHART_BASE, maintainAspectRatio: false }
+  });
+}
+
+function renderBarH(wrapId, canvasId, data, colorScala=false, fixColor=null) {
+  destroyChart(canvasId);
+  const wrap = $(wrapId);
+  if (!data.labels?.length) { wrap.innerHTML = '<div class="no-data">Sin datos para el filtro actual</div>'; return; }
+  wrap.innerHTML = `<canvas id="${canvasId}"></canvas>`;
+  wrap.style.cssText = `position:relative;height:${Math.max(180, data.labels.length * 30 + 40)}px`;
+  const colors = fixColor
+    ? Array(data.labels.length).fill(fixColor)
+    : colorScala
+      ? data.values.map((_,i) => i===0?'#ef4444':i===1?'#f59e0b':i===2?'#4f8ef7':'#7c3aed')
+      : PAL.slice(0, data.labels.length);
+  const ctx = $(canvasId).getContext('2d');
+  charts[canvasId] = new Chart(ctx, {
+    type: 'bar',
+    data: { labels: data.labels.map(l => l.length>38 ? l.slice(0,36)+'…' : l),
+            datasets: [{ data: data.values, backgroundColor: colors, borderRadius: 4 }] },
+    options: { ...CHART_BASE, indexAxis:'y', maintainAspectRatio: false }
+  });
+}
+
+function renderHeatmap(data) {
+  destroyChart('c-heat');
+  if (!data.anios?.length) return;
+  const ctx = $('c-heat').getContext('2d');
+  charts['c-heat'] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: data.meses.map(m => m.slice(0,3)),
+      datasets: data.anios.map((a, i) => ({
+        label: String(a), data: data.matrix[i],
+        backgroundColor: `hsla(${200+i*16},65%,58%,.85)`, borderRadius: 3
+      }))
+    },
+    options: { ...CHART_BASE, maintainAspectRatio: false,
+      plugins: { ...CHART_BASE.plugins,
+        legend: { display: true, labels: { color:'#94a3b8', font:{size:9}, boxWidth:10, padding:8 } }
+      }
+    }
+  });
+}
+
+function renderTendencia(data) {
+  destroyChart('c-tend');
+  if (!data.labels?.length || !data.datasets?.length) return;
+  const ctx = $('c-tend').getContext('2d');
+  charts['c-tend'] = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: data.labels,
+      datasets: data.datasets.map((ds, i) => ({
+        label: ds.label, data: ds.data,
+        borderColor: ds.color || PAL[i], backgroundColor: 'transparent',
+        tension:.3, pointRadius:3, pointHoverRadius:5
+      }))
+    },
+    options: { ...CHART_BASE, maintainAspectRatio: false,
+      plugins: { ...CHART_BASE.plugins,
+        legend: { display: true, labels: { color:'#94a3b8', font:{size:10}, boxWidth:12, padding:10 } }
+      }
+    }
+  });
+}
+
+function renderSexo(data) {
+  destroyChart('c-sexo');
+  const canvas = $('c-sexo');
+  if (!data.labels?.length || !canvas) return;
+  const ctx = canvas.getContext('2d');
+  charts['c-sexo'] = new Chart(ctx, {
+    type: 'doughnut',
+    data: { labels: data.labels,
+      datasets: [{ data: data.values,
+        backgroundColor: ['#4f8ef7','#ec4899','#10b981','#f59e0b','#94a3b8'],
+        borderColor:'#1a1d27', borderWidth:3 }]
+    },
+    options: { responsive:true, maintainAspectRatio:false,
+      plugins: { legend:{ display:true, position:'bottom', labels:{ color:'#94a3b8', font:{size:11}, boxWidth:12 } },
+        tooltip:{ backgroundColor:'#1a1d27', borderColor:'#2d3352', borderWidth:1,
+          callbacks:{ label: ctx => ` ${ctx.label}: ${fmt(ctx.raw)}` } } }
+    }
+  });
+}
+
+// ── Tabla ──────────────────────────────────────────────────────────────────────
+async function renderTabla(page) {
+  tblPage = page;
+  const tabla = ['delitos','victimas'].includes(activeTab) ? activeTab : 'delitos';
+  const q = qs() + `&tabla=${tabla}&page=${page}&per_page=100`;
+  try {
+    const data = await api('/api/tabla' + q);
+    $('tbl-info').textContent = `${fmt(data.total)} registros · pág. ${data.page}/${data.pages}`;
+    $('pag-info').textContent = `Página ${data.page} de ${data.pages}`;
+    $('btn-prev').disabled = page <= 1;
+    $('btn-next').disabled = page >= data.pages;
+
+    const head = $('tbl-head');
+    head.innerHTML = '<tr>' + (data.cols || []).map(c =>
+      `<th>${c.replace(/_/g,' ').toUpperCase()}</th>`
+    ).join('') + '</tr>';
+
+    const body = $('tbl-body');
+    body.innerHTML = (data.rows || []).map(row =>
+      '<tr>' + row.map(v => `<td>${v ?? ''}</td>`).join('') + '</tr>'
+    ).join('');
+  } catch(e) { toast('Error cargando tabla', 'err'); }
+}
+
+function changePage(dir) { renderTabla(tblPage + dir); }
+
+// ── Exportar ───────────────────────────────────────────────────────────────────
+function exportar(tipo) {
+  const tabla = ['delitos','victimas'].includes(activeTab) ? activeTab : 'delitos';
+  const q = qs() + `&tabla=${tabla}`;
+  const url = API + `/api/exportar_${tipo}` + q;
+  const a = document.createElement('a'); a.href = url; a.click();
+  toast(`Descargando ${tipo.toUpperCase()}…`);
+}
+
+// ── Start ──────────────────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
